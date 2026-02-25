@@ -1,0 +1,17 @@
+# render.yaml — defines the backend service on Render
+# Place this file in the root of the repository (low-code-labs/)
+# See: https://render.com/docs/render-yaml-reference
+
+services:
+  - type: web
+    name: low-code-backend
+    runtime: docker
+    # Path to the Dockerfile relative to this render.yaml
+    dockerfilePath: ./low-code-backend/Dockerfile
+    dockerContext: ./low-code-backend
+    plan: free
+    # Render automatically sets PORT; our server already reads process.env.PORT
+    envVars:
+      - key: NODE_ENV
+        value: production
+    healthCheckPath: /health
