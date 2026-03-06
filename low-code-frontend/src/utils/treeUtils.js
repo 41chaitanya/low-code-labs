@@ -28,12 +28,68 @@ function mapNode(node, fn) {
     const children = (result.children || [])
         .map(c => mapNode(c, fn))
         .filter(Boolean);
-    return { ...result, children };
+    
+    // Also map through else if and else children for 'if' nodes
+    let mapped = { ...result, children };
+    if (result.type === 'if') {
+        if (Array.isArray(result.elseIf)) {
+            mapped.elseIf = result.elseIf.map(elif => ({
+                ...elif,
+                children: (elif.children || []).map(c => mapNode(c, fn)).filter(Boolean),
+            }));
+        }
+        if (result.elseChildren) {
+            mapped.elseChildren = (result.elseChildren || [])
+                .map(c => mapNode(c, fn))
+                .filter(Boolean);
+        }
+    }
+    return mapped;
 }
 
 /** Add a child node into the tree at parentId. '__ROOT__' appends to roots array. */
 export function addNodeTo(roots, parentId, child) {
     if (parentId === '__ROOT__') return [...roots, child];
+    
+    // Handle special container IDs for else if and else blocks: ${nodeId}-elif-${idx} or ${nodeId}-else
+    const elifMatch = parentId.match(/^(.+)-elif-(\d+)$/);
+    const elseMatch = parentId.match(/^(.+)-else$/);
+    
+    if (elifMatch) {
+        const [, nodeId, idxStr] = elifMatch;
+        const elifIdx = parseInt(idxStr, 10);
+        return roots.map(root =>
+            mapNode(root, node => {
+                if (node.id === nodeId && node.type === 'if' && Array.isArray(node.elseIf)) {
+                    const newElseIf = [...node.elseIf];
+                    if (newElseIf[elifIdx]) {
+                        newElseIf[elifIdx] = {
+                            ...newElseIf[elifIdx],
+                            children: [...(newElseIf[elifIdx].children || []), child],
+                        };
+                    }
+                    return { ...node, elseIf: newElseIf };
+                }
+                return node;
+            })
+        ).filter(Boolean);
+    }
+    
+    if (elseMatch) {
+        const [, nodeId] = elseMatch;
+        return roots.map(root =>
+            mapNode(root, node => {
+                if (node.id === nodeId && node.type === 'if' && node.elseChildren !== undefined) {
+                    return {
+                        ...node,
+                        elseChildren: [...(node.elseChildren || []), child],
+                    };
+                }
+                return node;
+            })
+        ).filter(Boolean);
+    }
+    
     return roots
         .map(root => mapNode(root, node => {
             if (node.id === parentId) {
@@ -47,7 +103,30 @@ export function addNodeTo(roots, parentId, child) {
 /** Remove a node (and all its descendants) by id */
 export function deleteNodeById(roots, nodeId) {
     return roots
-        .map(root => mapNode(root, node => (node.id === nodeId ? null : node)))
+        .map(root => mapNode(root, node => {
+            if (node.id === nodeId) return null;
+            // Also filter elsseIf and elseChildren
+            if (node.type === 'if') {
+                let updated = node;
+                if (Array.isArray(node.elseIf)) {
+                    updated = {
+                        ...updated,
+                        elseIf: node.elseIf.map(elif => ({
+                            ...elif,
+                            children: (elif.children || []).filter(c => c.id !== nodeId),
+                        })),
+                    };
+                }
+                if (node.elseChildren) {
+                    updated = {
+                        ...updated,
+                        elseChildren: (node.elseChildren || []).filter(c => c.id !== nodeId),
+                    };
+                }
+                return updated;
+            }
+            return node;
+        }))
         .filter(Boolean);
 }
 
@@ -67,6 +146,23 @@ export function findNodeById(roots, nodeId) {
             const found = search(c);
             if (found) return found;
         }
+        // Also search in else if and else children
+        if (node.type === 'if') {
+            if (Array.isArray(node.elseIf)) {
+                for (const elif of node.elseIf) {
+                    for (const c of elif.children || []) {
+                        const found = search(c);
+                        if (found) return found;
+                    }
+                }
+            }
+            if (node.elseChildren) {
+                for (const c of node.elseChildren || []) {
+                    const found = search(c);
+                    if (found) return found;
+                }
+            }
+        }
         return null;
     }
     for (const root of roots) {
@@ -82,9 +178,21 @@ function isDescendant(roots, ancestorId, descendantId) {
     if (!ancestor) return false;
     function check(node) {
         if (node.id === descendantId) return true;
-        return (node.children || []).some(check);
+        if ((node.children || []).some(check)) return true;
+        // Also check in else if and else children
+        if (node.type === 'if') {
+            if (Array.isArray(node.elseIf)) {
+                for (const elif of node.elseIf) {
+                    if ((elif.children || []).some(check)) return true;
+                }
+            }
+            if (node.elseChildren) {
+                if ((node.elseChildren || []).some(check)) return true;
+            }
+        }
+        return false;
     }
-    return (ancestor.children || []).some(check);
+    return check(ancestor);
 }
 
 /** Move an existing node to a new parent (handles both in-tree and to root) */
@@ -97,4 +205,77 @@ export function moveNodeTo(roots, nodeId, targetParentId) {
     if (!node) return roots;
     const withoutNode = deleteNodeById(roots, nodeId);
     return addNodeTo(withoutNode, targetParentId, node);
+}
+
+/** Add an else if block to an if node */
+export function addElseIf(roots, nodeId) {
+    return roots.map(root =>
+        mapNode(root, node => {
+            if (node.id === nodeId && node.type === 'if') {
+                const newElseIf = { condition: 'true', children: [] };
+                return {
+                    ...node,
+                    elseIf: [...(node.elseIf || []), newElseIf],
+                };
+            }
+            return node;
+        })
+    );
+}
+
+/** Add an else block to an if node */
+export function addElse(roots, nodeId) {
+    return roots.map(root =>
+        mapNode(root, node => {
+            if (node.id === nodeId && node.type === 'if') {
+                return {
+                    ...node,
+                    elseChildren: [],
+                };
+            }
+            return node;
+        })
+    );
+}
+
+/** Update a specific else if block by index */
+export function updateElseIf(roots, nodeId, elifIndex, fields) {
+    return roots.map(root =>
+        mapNode(root, node => {
+            if (node.id === nodeId && node.type === 'if' && Array.isArray(node.elseIf)) {
+                const newElseIf = [...node.elseIf];
+                if (newElseIf[elifIndex]) {
+                    newElseIf[elifIndex] = { ...newElseIf[elifIndex], ...fields };
+                }
+                return { ...node, elseIf: newElseIf };
+            }
+            return node;
+        })
+    );
+}
+
+/** Delete a specific else if block by index */
+export function deleteElseIf(roots, nodeId, elifIndex) {
+    return roots.map(root =>
+        mapNode(root, node => {
+            if (node.id === nodeId && node.type === 'if' && Array.isArray(node.elseIf)) {
+                const newElseIf = node.elseIf.filter((_, idx) => idx !== elifIndex);
+                return { ...node, elseIf: newElseIf };
+            }
+            return node;
+        })
+    );
+}
+
+/** Delete the else block from an if node */
+export function deleteElse(roots, nodeId) {
+    return roots.map(root =>
+        mapNode(root, node => {
+            if (node.id === nodeId && node.type === 'if') {
+                const { elseChildren, ...rest } = node;
+                return rest;
+            }
+            return node;
+        })
+    );
 }

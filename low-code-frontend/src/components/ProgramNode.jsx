@@ -96,7 +96,17 @@ function LeafNode({ node }) {
 
 /* ── Container node renderer ─────────────────────────────────────────────── */
 function ContainerNode({ node, depth }) {
-    const { updateNode, deleteNode, onValidDrop } = useProgram();
+    const {
+        updateNode,
+        deleteNode,
+        onValidDrop,
+        addElseIf,
+        addElse,
+        updateElseIf,
+        deleteElseIf,
+        deleteElse,
+    } = useProgram();
+
     const meta = META[node.type] || { icon: '?', label: node.type };
     const upd = (field) => (val) => updateNode(node.id, { [field]: val });
 
@@ -120,12 +130,11 @@ function ContainerNode({ node, depth }) {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
         >
-            {/* ── Header ─────────────────────────────────────────────────────── */}
+            {/* ── Header ───────────────────────── */}
             <div className={`cnode-header cnh-${node.type}`}>
                 <span className="cnode-icon">{meta.icon}</span>
                 <span className="cnode-type-label">{meta.label}</span>
 
-                {/* type-specific header fields */}
                 {(node.type === 'class' || node.type === 'method') && (
                     <Field
                         value={node.name}
@@ -134,21 +143,33 @@ function ContainerNode({ node, depth }) {
                         width={130}
                     />
                 )}
+
                 {node.type === 'if' && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span className="kw">if</span>
                         <span className="kw-paren">(</span>
-                        <Field value={node.condition} onChange={upd('condition')} placeholder="condition" width={120} />
+                        <Field
+                            value={node.condition}
+                            onChange={upd('condition')}
+                            placeholder="condition"
+                            width={120}
+                        />
                         <span className="kw-paren">)</span>
+
+                        <button onClick={() => addElseIf(node.id)}>+ else if</button>
+                        {!node.elseChildren && (
+                            <button onClick={() => addElse(node.id)}>+ else</button>
+                        )}
                     </div>
                 )}
+
                 {node.type === 'for' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span className="kw">for</span>
                         <span className="kw-paren">(</span>
                         <Field value={node.init} onChange={upd('init')} placeholder="int i=0" width={85} />
                         <span className="kw-sep">;</span>
-                        <Field value={node.condition} onChange={upd('condition')} placeholder="i&lt;10" width={65} />
+                        <Field value={node.condition} onChange={upd('condition')} placeholder="i<10" width={65} />
                         <span className="kw-sep">;</span>
                         <Field value={node.update} onChange={upd('update')} placeholder="i++" width={50} />
                         <span className="kw-paren">)</span>
@@ -157,10 +178,10 @@ function ContainerNode({ node, depth }) {
 
                 <div style={{ flex: 1 }} />
                 <span className="cnode-brace">{'{'}</span>
-                <button className="pn-delete" title="Delete node and children" onClick={() => deleteNode(node.id)}>✕</button>
+                <button className="pn-delete" onClick={() => deleteNode(node.id)}>✕</button>
             </div>
 
-            {/* ── Body / Drop zone ───────────────────────────────────────────── */}
+            {/* ── IF BODY ───────────────────────── */}
             <DropZone
                 containerId={node.id}
                 containerType={node.type}
@@ -171,6 +192,62 @@ function ContainerNode({ node, depth }) {
                     <ProgramNode key={child.id} node={child} depth={depth + 1} />
                 ))}
             </DropZone>
+
+            {/* ── ELSE IF BLOCKS ────────────────── */}
+            {node.type === 'if' && node.elseIf?.map((elif, idx) => (
+                <div key={idx} className="elif-block">
+                    <div className="cnode-header">
+                        <span className="kw">else if</span>
+                        <span className="kw-paren">(</span>
+                        <Field
+                            value={elif.condition}
+                            onChange={val => updateElseIf(node.id, idx, { condition: val })}
+                            placeholder="condition"
+                            width={120}
+                        />
+                        <span className="kw-paren">)</span>
+                        <span className="cnode-brace">{'{'}</span>
+                        <button className="pn-delete" title="Delete else if" onClick={() => deleteElseIf(node.id, idx)}>✕</button>
+                    </div>
+
+                    <DropZone
+                        containerId={`${node.id}-elif-${idx}`}
+                        containerType="if"
+                        onValidDrop={onValidDrop}
+                        isEmpty={!elif.children.length}
+                    >
+                        {elif.children.map(child => (
+                            <ProgramNode key={child.id} node={child} depth={depth + 1} />
+                        ))}
+                    </DropZone>
+
+                    <div className="cnode-footer">{'}'}</div>
+                </div>
+            ))}
+
+            {/* ── ELSE BLOCK ────────────────────── */}
+            {node.type === 'if' && node.elseChildren && (
+                <div className="else-block">
+                    <div className="cnode-header">
+                        <span className="kw">else</span>
+                        <span className="cnode-brace">{'{'}</span>
+                        <button className="pn-delete" title="Delete else" onClick={() => deleteElse(node.id)}>✕</button>
+                    </div>
+
+                    <DropZone
+                        containerId={`${node.id}-else`}
+                        containerType="if"
+                        onValidDrop={onValidDrop}
+                        isEmpty={!node.elseChildren.length}
+                    >
+                        {node.elseChildren.map(child => (
+                            <ProgramNode key={child.id} node={child} depth={depth + 1} />
+                        ))}
+                    </DropZone>
+
+                    <div className="cnode-footer">{'}'}</div>
+                </div>
+            )}
 
             <div className={`cnode-footer cnh-${node.type}`}>{'}'}</div>
         </div>

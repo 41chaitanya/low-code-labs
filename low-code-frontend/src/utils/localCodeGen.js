@@ -35,9 +35,21 @@ function generateNode(node, indent = 0) {
         case 'if': {
             const cond = node.condition || 'true';
             const then = (node.children || []).map(c => generateNode(c, indent + 1)).join('\n');
-            const els = (node.elseChildren || []).map(c => generateNode(c, indent + 1)).join('\n');
             let code = `${pad}if (${cond}) {\n${then}\n${pad}}`;
-            if (els.trim()) code += ` else {\n${els}\n${pad}}`;
+            
+            // else if blocks
+            if (Array.isArray(node.elseIf)) {
+                for (const elseIf of node.elseIf) {
+                    const elseIfChildren = (elseIf.children || []).map(c => generateNode(c, indent + 1)).join('\n');
+                    code += ` else if (${elseIf.condition || 'true'}) {\n${elseIfChildren}\n${pad}}`;
+                }
+            }
+            
+            // else block - show if it exists (even if empty)
+            if (node.elseChildren) {
+                const els = (node.elseChildren || []).map(c => generateNode(c, indent + 1)).join('\n');
+                code += ` else {\n${els}\n${pad}}`;
+            }
             return code;
         }
         case 'for': {

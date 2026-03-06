@@ -7,11 +7,11 @@ import ProgramNode from './ProgramNode';
 import DropZone from './DropZone';
 import { ProgramContext } from '../context/ProgramContext';
 
-export default function NestedCanvas({ rootNodes, onValidDrop, updateNode, deleteNode }) {
+export default function NestedCanvas({ rootNodes, onValidDrop, updateNode, deleteNode, addElseIf, addElse, updateElseIf, deleteElseIf, deleteElse }) {
     const isEmpty = rootNodes.length === 0;
 
     return (
-        <ProgramContext.Provider value={{ onValidDrop, updateNode, deleteNode }}>
+        <ProgramContext.Provider value={{ onValidDrop, updateNode, deleteNode, addElseIf, addElse, updateElseIf, deleteElseIf, deleteElse }}>
             <div className="nested-canvas">
                 {/* Root-level drop zone — only Class nodes allowed here */}
                 <DropZone
