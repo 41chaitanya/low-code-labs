@@ -86,6 +86,19 @@ export default function App() {
     setWorkspaces(prev => setActiveClass(prev, activeWsId, classId));
   }, [activeWsId]);
 
+  const handleSetExtends = useCallback((childClassId, parentClassId) => {
+    setWorkspaces(prev => {
+      // Find the parent class name from its ID
+      const parentClass = (prev.find(w => w.id === activeWsId)?.classes || []).find(c => c.id === parentClassId);
+      const parentName = parentClass?.name || 'Parent';
+      return updateClassNode(prev, activeWsId, childClassId, cls => ({ ...cls, ext: parentName }));
+    });
+  }, [activeWsId]);
+
+  const handleClearExtends = useCallback((classId) => {
+    setWorkspaces(prev => updateClassNode(prev, activeWsId, classId, cls => ({ ...cls, ext: null })));
+  }, [activeWsId]);
+
   /* ── Run payload ──────────────────────────────────────────────────── */
   const getRunPayload = useCallback(() => {
     const classes = activeWs?.classes || [];
@@ -142,6 +155,8 @@ export default function App() {
             onClassUpdate={handleClassUpdate}
             onClassDelete={handleClassDelete}
             onActivate={handleActivateClass}
+            onSetExtends={handleSetExtends}
+            onClearExtends={handleClearExtends}
           />
         </div>
 

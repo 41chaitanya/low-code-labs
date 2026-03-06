@@ -11,6 +11,7 @@ import DropZone from './DropZone';
 import ProgramNode from './ProgramNode';
 import {
     classAddNode, classDeleteNode, classUpdateNode, classMoveNode, createNode,
+    classAddElseIf, classAddElse, classUpdateElseIf, classDeleteElseIf, classDeleteElse,
 } from '../utils/workspaceUtils';
 
 export default function ClassBox({
@@ -78,6 +79,26 @@ export default function ClassBox({
         onClassUpdate(classNode.id, cls => classDeleteNode(cls, nodeId));
     }, [classNode.id, onClassUpdate]);
 
+    const addElseIf = useCallback((nodeId) => {
+        onClassUpdate(classNode.id, cls => classAddElseIf(cls, nodeId));
+    }, [classNode.id, onClassUpdate]);
+
+    const addElse = useCallback((nodeId) => {
+        onClassUpdate(classNode.id, cls => classAddElse(cls, nodeId));
+    }, [classNode.id, onClassUpdate]);
+
+    const updateElseIf = useCallback((nodeId, elifIndex, fields) => {
+        onClassUpdate(classNode.id, cls => classUpdateElseIf(cls, nodeId, elifIndex, fields));
+    }, [classNode.id, onClassUpdate]);
+
+    const deleteElseIf = useCallback((nodeId, elifIndex) => {
+        onClassUpdate(classNode.id, cls => classDeleteElseIf(cls, nodeId, elifIndex));
+    }, [classNode.id, onClassUpdate]);
+
+    const deleteElse = useCallback((nodeId) => {
+        onClassUpdate(classNode.id, cls => classDeleteElse(cls, nodeId));
+    }, [classNode.id, onClassUpdate]);
+
     const updateClassName = (name) => {
         onClassUpdate(classNode.id, cls => ({ ...cls, name }));
     };
@@ -99,7 +120,7 @@ export default function ClassBox({
     const hasExtends = !!classNode.ext;
 
     return (
-        <ProgramContext.Provider value={{ onValidDrop, updateNode, deleteNode }}>
+        <ProgramContext.Provider value={{ onValidDrop, updateNode, deleteNode, addElseIf, addElse, updateElseIf, deleteElseIf, deleteElse }}>
             <div
                 className={[
                     'classbox',

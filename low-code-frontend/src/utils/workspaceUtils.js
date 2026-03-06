@@ -3,7 +3,7 @@
  * Utilities for workspace-level state management.
  * A workspace contains multiple class nodes, each with a free position on the playground.
  */
-import { addNodeTo, deleteNodeById, updateNodeById, moveNodeTo, findNodeById } from './treeUtils';
+import { addNodeTo, deleteNodeById, updateNodeById, moveNodeTo, findNodeById, addElseIf, addElse, updateElseIf, deleteElseIf, deleteElse } from './treeUtils';
 import { createNode } from './treeUtils';
 
 export { createNode };
@@ -113,6 +113,26 @@ export function classMoveNode(classNode, nodeId, targetId) {
         return { ...classNode, children: [...without, node] };
     }
     return { ...classNode, children: moveNodeTo(classNode.children, nodeId, targetId) };
+}
+
+export function classAddElseIf(classNode, nodeId) {
+    return { ...classNode, children: addElseIf(classNode.children, nodeId) };
+}
+
+export function classAddElse(classNode, nodeId) {
+    return { ...classNode, children: addElse(classNode.children, nodeId) };
+}
+
+export function classUpdateElseIf(classNode, nodeId, elifIndex, fields) {
+    return { ...classNode, children: updateElseIf(classNode.children, nodeId, elifIndex, fields) };
+}
+
+export function classDeleteElseIf(classNode, nodeId, elifIndex) {
+    return { ...classNode, children: deleteElseIf(classNode.children, nodeId, elifIndex) };
+}
+
+export function classDeleteElse(classNode, nodeId) {
+    return { ...classNode, children: deleteElse(classNode.children, nodeId) };
 }
 
 /** Find which classes in a workspace have a main method (are runnable) */

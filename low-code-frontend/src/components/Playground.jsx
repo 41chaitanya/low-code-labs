@@ -23,13 +23,28 @@ export default function Playground({
     onClearExtends,  // (childClassId) => void
 }) {
     const pgRef = useRef(null);
+    const innerRef = useRef(null);
     const [connectingFrom, setConnectingFrom] = useState(null);
     const [cursorPos, setCursorPos] = useState(null);
+    const [zoom, setZoom] = useState(1);
 
     /* ── Escape key / click-outside cancels connection mode ─────────────── */
     useEffect(() => {
         const onKey = (e) => {
             if (e.key === 'Escape') { setConnectingFrom(null); setCursorPos(null); }
+            // Zoom controls
+            if ((e.ctrlKey || e.metaKey) && e.key === '+') {
+                e.preventDefault();
+                setZoom(z => Math.min(z + 0.1, 5));
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+                e.preventDefault();
+                setZoom(z => Math.max(z - 0.1, 0.1));
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+                e.preventDefault();
+                setZoom(1);
+            }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -57,6 +72,30 @@ export default function Playground({
         setConnectingFrom(null);
         setCursorPos(null);
     }, [connectingFrom, onSetExtends]);
+
+    /* ── Zoom handlers ──────────────────────────────────────────────────── */
+    const handleZoomIn = () => {
+        setZoom(z => Math.min(z + 0.1, 5));
+    };
+
+    const handleZoomOut = () => {
+        setZoom(z => Math.max(z - 0.1, 0.1));
+    };
+
+    const handleZoomReset = () => {
+        setZoom(1);
+    };
+
+    const handleWheel = (e) => {
+        if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            if (e.deltaY < 0) {
+                handleZoomIn();
+            } else {
+                handleZoomOut();
+            }
+        }
+    };
 
     /* ── Palette class drop onto playground ─────────────────────────────── */
     const dragEnterCount = useRef(0);
@@ -104,9 +143,40 @@ export default function Playground({
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onMouseMove={handleMouseMove}
+            onWheel={handleWheel}
             onClick={handlePlaygroundClick}
         >
-            <div className="pg-inner">
+            {/* Zoom Controls */}
+            <div className="zoom-controls">
+                <button 
+                    className="zoom-btn zoom-btn-in" 
+                    onClick={handleZoomIn}
+                    title="Zoom In (Ctrl/Cmd + +)"
+                >
+                    +
+                </button>
+                <div className="zoom-level">{Math.round(zoom * 100)}%</div>
+                <button 
+                    className="zoom-btn zoom-btn-out" 
+                    onClick={handleZoomOut}
+                    title="Zoom Out (Ctrl/Cmd + -)"
+                >
+                    −
+                </button>
+                <button 
+                    className="zoom-btn zoom-btn-reset" 
+                    onClick={handleZoomReset}
+                    title="Reset Zoom (Ctrl/Cmd + 0)"
+                >
+                    ↺
+                </button>
+            </div>
+
+            <div 
+                className="pg-inner"
+                ref={innerRef}
+                style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+            >
                 {/* SVG inheritance arrows layer */}
                 <InheritanceArrows
                     classes={classes}
