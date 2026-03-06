@@ -35,16 +35,48 @@ function generateNode(node, indent = 0) {
       return `${pad}${datatype} ${name} = ${value};`;
     }
 
+    // case 'if': {
+    //   const condition = node.condition || 'true';
+    //   const thenChildren = (node.children || []).map(c => generateNode(c, indent + 1)).join('\n');
+    //   const elseChildren = (node.elseChildren || []).map(c => generateNode(c, indent + 1)).join('\n');
+    //   let code = `${pad}if (${condition}) {\n${thenChildren}\n${pad}}`;
+    //   if (elseChildren.trim()) {
+    //     code += ` else {\n${elseChildren}\n${pad}}`;
+    //   }
+    //   return code;
+    // }
+
     case 'if': {
-      const condition = node.condition || 'true';
-      const thenChildren = (node.children || []).map(c => generateNode(c, indent + 1)).join('\n');
-      const elseChildren = (node.elseChildren || []).map(c => generateNode(c, indent + 1)).join('\n');
-      let code = `${pad}if (${condition}) {\n${thenChildren}\n${pad}}`;
-      if (elseChildren.trim()) {
-        code += ` else {\n${elseChildren}\n${pad}}`;
-      }
-      return code;
+  const condition = node.condition || 'true';
+
+  const thenChildren = (node.children || [])
+    .map(c => generateNode(c, indent + 1))
+    .join('\n');
+
+  let code = `${pad}if (${condition}) {\n${thenChildren}\n${pad}}`;
+
+  // else if blocks
+  if (Array.isArray(node.elseIf)) {
+    for (const elseIf of node.elseIf) {
+      const elseIfChildren = (elseIf.children || [])
+        .map(c => generateNode(c, indent + 1))
+        .join('\n');
+
+      code += ` else if (${elseIf.condition || 'true'}) {\n${elseIfChildren}\n${pad}}`;
     }
+  }
+
+  // else block - show if it exists (even if empty)
+  if (node.elseChildren) {
+    const elseChildren = (node.elseChildren || [])
+      .map(c => generateNode(c, indent + 1))
+      .join('\n');
+
+    code += ` else {\n${elseChildren}\n${pad}}`;
+  }
+
+  return code;
+}
 
     case 'for': {
       const init = node.init || 'int i = 0';
